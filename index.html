@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://fra.cloud.appwrite.io; base-uri 'none'; form-action 'none'">
-<title>Баланс игр CorePunch</title>
+<title>Game Analytics</title>
 <style>
 :root { color-scheme: light; font-family: system-ui, sans-serif; color: #172a26; background: #f3f5ef; --ink: #172a26; --soft: #51635b; --line: #d7ded4; --cream: #fcfcf7; --green: #376352; --rust: #a64b34; }
 * { box-sizing: border-box; }
@@ -30,6 +30,7 @@ table { width: 100%; border-collapse: collapse; font-size: .875rem; font-variant
 th, td { padding: .68rem .72rem; white-space: nowrap; text-align: right; border-bottom: 1px solid #e8ede7; }
 th:first-child, td:first-child { text-align: left; }
 th { position: sticky; top: 0; background: #e9eee5; font-size: .77rem; z-index: 1; }
+tbody th { position: static; }
 th button { font: inherit; font-weight: 700; border: none; background: transparent; padding: 0; text-align: inherit; }
 tr:hover td { background: #eef4ed; }
 .neg { color: var(--rust); font-weight: 650; }
@@ -52,7 +53,7 @@ summary { cursor: pointer; color: var(--green); }
 </head>
 <body>
 <header>
-  <h1>Баланс игр CorePunch</h1>
+  <h1>Game Analytics</h1>
   <p>Попытки, ресурсы и стройка в Bellmere и Linden</p>
   <input id="files" type="file" accept=".json,application/json" multiple hidden>
   <button id="import" type="button">Импорт JSON</button>
@@ -67,6 +68,11 @@ summary { cursor: pointer; color: var(--green); }
   <p class="apple">App Store Connect Analytics · <a href="https://appstoreconnect.apple.com/apps/6830562867/analytics">Bellmere</a> · <a href="https://appstoreconnect.apple.com/apps/6842005772/analytics">Linden</a></p>
 </header>
 <main>
+  <section id="apple-summary" hidden>
+    <h2>App Analytics</h2>
+    <p id="apple-period" role="status">Войди, чтобы увидеть загрузки, сессии и поступления из App Store Connect.</p>
+    <div id="apple-table" class="scroll" hidden></div>
+  </section>
   <p id="status" role="status">Загрузите JSON-отчёты из меню «Отчёты по балансу».</p>
   <div class="filters">
     <label>Игра<select id="game"><option value="">Все игры</option><option value="bellmere">Bellmere</option><option value="linden">Linden</option></select></label>
@@ -364,6 +370,9 @@ byId("files").addEventListener("change",async event => {
 const endpoint="https://fra.cloud.appwrite.io/v1";
 const project="corepunch-game-analytics";
 const rowsPath="/tablesdb/game_analytics/tables/balance_reports/rows";
+const appleSnapshotPath="/tablesdb/game_analytics/tables/apple_snapshots/rows/current";
+const appleDate=Intl.DateTimeFormat("ru",{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"});
+const appleMoney=Intl.NumberFormat("en-US",{style:"currency",currency:"USD",minimumFractionDigits:0,maximumFractionDigits:2});
 let sessionCookie="", tokenUser="";
 
 async function appwrite(path, method="GET", body) {
@@ -390,6 +399,54 @@ function loginState() {
     byId("login").textContent=tokenUser?"Войти":"Получить код";
     byId("refresh").hidden=!signedIn;
     byId("logout").hidden=!signedIn;
+}
+
+function hideAppleSnapshot(message="Войди, чтобы увидеть загрузки, сессии и поступления из App Store Connect.") {
+    byId("apple-period").textContent=message;
+    const host=byId("apple-table");
+    host.hidden=true;
+    host.replaceChildren();
+}
+
+function showAppleSnapshot(snapshot) {
+    const start=new Date(snapshot.start), end=new Date(snapshot.end);
+    const validDate=value=>typeof value==="string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+    if (!validDate(snapshot.start) || !validDate(snapshot.end) || !(start<=end)
+        || !Array.isArray(snapshot.apps) || snapshot.apps.length===0
+        || !snapshot.apps.every(app=>app && typeof app.game==="string" && count(app.downloads)
+            && (app.sessions===null || count(app.sessions)) && Number.isFinite(app.proceedsUsd))) throw new Error("Invalid Apple snapshot");
+
+    const table=document.createElement("table"), header=table.createTHead().insertRow();
+    for (const name of ["Показатель Apple",...snapshot.apps.map(app=>gameName(app.game))]) {
+        const label=document.createElement("th");
+        label.scope="col";
+        label.textContent=name;
+        header.append(label);
+    }
+    const body=table.createTBody();
+    for (const [label,format] of [
+        ["Первые загрузки", app=>display(app.downloads)],
+        ["Видимые сессии", app=>app.sessions===null ? "Недостаточно данных" : display(app.sessions)],
+        ["Поступления", app=>appleMoney.format(app.proceedsUsd)],
+    ]) {
+        const row=body.insertRow(), heading=document.createElement("th");
+        heading.scope="row";
+        heading.textContent=label;
+        row.append(heading);
+        for (const app of snapshot.apps) row.insertCell().textContent=format(app);
+    }
+    byId("apple-period").textContent="Срез App Store Connect за "+appleDate.formatRange(start,end)+". Сессии зависят от согласия пользователей делиться данными с Apple.";
+    const host=byId("apple-table");
+    host.replaceChildren(table);
+    host.hidden=false;
+}
+
+async function loadAppleSnapshot() {
+    hideAppleSnapshot("Загружаем срез App Analytics…");
+    try {
+        const row=await appwrite(appleSnapshotPath);
+        showAppleSnapshot(JSON.parse(row.payload));
+    } catch { hideAppleSnapshot("Срез App Analytics сейчас недоступен."); }
 }
 
 async function loadFromServer() {
@@ -419,16 +476,21 @@ async function loadFromServer() {
         if (error.status===401 || error.status===403) {
             sessionCookie="";
             cloudReports.clear();
+            hideAppleSnapshot();
             loginState();
             showData("Для чтения отчётов нужен доступ команды Balance Readers.");
         } else {
             byId("status").textContent="Appwrite не ответил. Можно загрузить JSON-файлы вручную.";
         }
-    } finally { refresh.disabled=logout.disabled=false; }
+    } finally {
+        if (sessionCookie) await loadAppleSnapshot();
+        refresh.disabled=logout.disabled=false;
+    }
 }
 
 if (location.origin==="https://corepunch.github.io") {
     byId("cloud").hidden=false;
+    byId("apple-summary").hidden=false;
     byId("cloud").addEventListener("submit",async event => {
         event.preventDefault();
         const button=byId("login");
@@ -463,6 +525,7 @@ if (location.origin==="https://corepunch.github.io") {
         finally {
             sessionCookie="";
             cloudReports.clear();
+            hideAppleSnapshot();
             byId("logout").disabled=byId("refresh").disabled=false;
             loginState();
             showData("Ты вышел из Appwrite. Загруженные с устройства файлы доступны до закрытия страницы.");
