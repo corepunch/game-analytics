@@ -370,7 +370,7 @@ byId("files").addEventListener("change",async event => {
 const endpoint="https://fra.cloud.appwrite.io/v1";
 const project="corepunch-game-analytics";
 const rowsPath="/tablesdb/game_analytics/tables/balance_reports/rows";
-const appleSnapshotPath="/tablesdb/game_analytics/tables/apple_snapshots/rows/current";
+const appleSnapshotsPath="/tablesdb/game_analytics/tables/apple_snapshots/rows/";
 const appleDate=Intl.DateTimeFormat("ru",{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"});
 const appleMoney=Intl.NumberFormat("en-US",{style:"currency",currency:"USD",minimumFractionDigits:0,maximumFractionDigits:2});
 let sessionCookie="", tokenUser="";
@@ -413,8 +413,9 @@ function showAppleSnapshot(snapshot) {
     const validDate=value=>typeof value==="string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
     if (!validDate(snapshot.start) || !validDate(snapshot.end) || !(start<=end)
         || !Array.isArray(snapshot.apps) || snapshot.apps.length===0
-        || !snapshot.apps.every(app=>app && typeof app.game==="string" && count(app.downloads)
-            && (app.sessions===null || count(app.sessions)) && Number.isFinite(app.proceedsUsd))) throw new Error("Invalid Apple snapshot");
+        || !snapshot.apps.every(app=>app && typeof app.game==="string"
+            && (app.downloads===null || count(app.downloads)) && (app.sessions===null || count(app.sessions))
+            && (app.proceedsUsd===null || Number.isFinite(app.proceedsUsd)))) throw new Error("Invalid Apple snapshot");
 
     const table=document.createElement("table"), header=table.createTHead().insertRow();
     for (const name of ["Показатель Apple",...snapshot.apps.map(app=>gameName(app.game))]) {
@@ -424,18 +425,25 @@ function showAppleSnapshot(snapshot) {
         header.append(label);
     }
     const body=table.createTBody();
-    for (const [label,format] of [
-        ["Первые загрузки", app=>display(app.downloads)],
-        ["Видимые сессии", app=>app.sessions===null ? "Недостаточно данных" : display(app.sessions)],
-        ["Поступления", app=>appleMoney.format(app.proceedsUsd)],
+    for (const [key,label,format] of [
+        ["downloads","Первые загрузки",number],
+        ["sessions","Видимые сессии",number],
+        ["proceedsUsd","Поступления",appleMoney],
     ]) {
         const row=body.insertRow(), heading=document.createElement("th");
         heading.scope="row";
         heading.textContent=label;
         row.append(heading);
-        for (const app of snapshot.apps) row.insertCell().textContent=format(app);
+        for (const app of snapshot.apps) {
+            const value=app[key], available=app.coverage?.[key];
+            const partial=count(available) && count(snapshot.days) && available<snapshot.days;
+            const cell=row.insertCell();
+            cell.textContent=value===null ? "Недостаточно данных" : format.format(value);
+            if (value!==null && partial) cell.textContent+=" · "+available+"/"+snapshot.days+" дн.";
+        }
     }
-    byId("apple-period").textContent="Срез App Store Connect за "+appleDate.formatRange(start,end)+". Сессии зависят от согласия пользователей делиться данными с Apple.";
+    const source=snapshot.days ? "Автоматический срез" : "Сохранённый срез";
+    byId("apple-period").textContent=source+" App Store Connect за "+appleDate.formatRange(start,end)+". Сессии зависят от согласия пользователей делиться данными с Apple.";
     const host=byId("apple-table");
     host.replaceChildren(table);
     host.hidden=false;
@@ -444,7 +452,10 @@ function showAppleSnapshot(snapshot) {
 async function loadAppleSnapshot() {
     hideAppleSnapshot("Загружаем срез App Analytics…");
     try {
-        const row=await appwrite(appleSnapshotPath);
+        const row=await appwrite(appleSnapshotsPath+"latest_api").catch(error=>{
+            if (error.status!==404) throw error;
+            return appwrite(appleSnapshotsPath+"current");
+        });
         showAppleSnapshot(JSON.parse(row.payload));
     } catch { hideAppleSnapshot("Срез App Analytics сейчас недоступен."); }
 }
