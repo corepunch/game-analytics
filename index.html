@@ -34,7 +34,7 @@ th button { font: inherit; font-weight: 700; border: none; background: transpare
 tr:hover td { background: #eef4ed; }
 .neg { color: var(--rust); font-weight: 650; }
 .pos { color: var(--green); font-weight: 650; }
-.chart { display: grid; grid-template-columns: 2rem 1fr 3.2rem; align-items: center; gap: .4rem .8rem; max-width: 36rem; font-size: .85rem; }
+.chart { display: grid; grid-template-columns: minmax(2rem, max-content) 1fr 3.2rem; align-items: center; gap: .4rem .8rem; max-width: 42rem; font-size: .85rem; }
 .bar { height: .65rem; border-radius: 2rem; background: #e5e9e3; overflow: hidden; }
 .bar span { display: block; height: 100%; background: var(--rust); border-radius: inherit; }
 .empty { padding: 1.4rem; color: var(--soft); }
@@ -54,7 +54,8 @@ summary { cursor: pointer; color: var(--green); }
 <header>
   <h1>Баланс игр CorePunch</h1>
   <p>Попытки, ресурсы и стройка в Bellmere и Linden</p>
-  <input id="files" type="file" accept=".json,application/json" multiple aria-label="Загрузить отчёты">
+  <input id="files" type="file" accept=".json,application/json" multiple hidden>
+  <button id="import" type="button">Импорт JSON</button>
   <button id="demo" type="button">Показать пример</button>
   <form id="cloud" hidden>
     <label id="email-field">Рабочий email<input id="email" type="email" autocomplete="email" required></label>
@@ -83,9 +84,14 @@ summary { cursor: pointer; color: var(--green); }
     <div id="chart" class="chart"></div>
   </section>
   <section>
-    <h2>Уровни и экономика</h2>
-    <p>Нажмите заголовок, чтобы отсортировать. «С первой» считается среди первых наблюдаемых попыток, завершившихся победой или исчерпанием ходов. Остаток ходов измерен в момент достижения цели. Резерв рассчитывает игра для обязательной стройки после награды.</p>
+    <h2>Сложность уровней</h2>
+    <p>«С первой» считается среди первых наблюдаемых попыток, завершившихся победой или исчерпанием ходов. Остаток ходов измерен в момент достижения цели. Нажми заголовок столбца для сортировки.</p>
     <div id="levels" class="scroll"></div>
+  </section>
+  <section>
+    <h2>Ресурсы · план и факт</h2>
+    <p>Игра рассчитывает резерв для обязательной стройки после награды. Средняя нехватка считается среди случаев, когда игроку ресурсов не хватило.</p>
+    <div id="economy" class="scroll"></div>
   </section>
   <section>
     <h2>Стройка · план и факт</h2>
@@ -107,7 +113,7 @@ let cloudReports = new Map();
 let showingDemo = false;
 const counters = ["attempts","initial_attempts","wins","initial_wins","exhausted","retries","continues","restarts","moves_left","banks","nominal_moves","gifts_used","stock_used","checkout_started","packs_bought"];
 const wallets = ["start_wallet","rewards","end_wallet","reserve","shortfalls","shortfall_amount"];
-const states = {levels: {key:"level", direction:1}, buildings: {key:"target", direction:1}, boosters: {key:"level", direction:1}};
+const states = {levels: {key:"level", direction:1}, economy: {key:"level", direction:1}, buildings: {key:"target", direction:1}, boosters: {key:"level", direction:1}};
 const number = Intl.NumberFormat("ru", {maximumFractionDigits:1});
 const pct = Intl.NumberFormat("ru", {style:"percent", maximumFractionDigits:0});
 const count = n => Number.isSafeInteger(n) && n >= 0;
@@ -251,7 +257,7 @@ function render() {
     if (!ranked.length) chart.textContent="Недостаточно данных";
     for (const row of ranked) {
         const label=document.createElement("span"), bar=document.createElement("div"), fill=document.createElement("span"), value=document.createElement("span");
-        label.textContent=row.level; label.title=gameName(row.game)+" · "+row.cohort;
+        label.textContent=(game ? "" : gameName(row.game)+" · ")+row.level+(cohort ? "" : row.cohort==="campaign" ? " · кампания" : " · повтор");
         bar.className="bar"; fill.style.width=Math.min(100,row.exhaustion*100)+"%"; bar.append(fill);
         value.textContent=display(row.exhaustion,pct); value.title=gameName(row.game)+" · "+row.exhausted+" / "+row.attempts;
         chart.append(label,bar,value);
@@ -264,10 +270,13 @@ function render() {
         column("firstRate","С первой",row=>display(row.firstRate,pct)+ (row.initial_attempts ? " ("+row.initial_attempts+")" : "")),
         column("exhaustion","Без ходов",row=>display(row.exhaustion,pct)),column("retries","Try Again"),column("continues","+5 ходов"),
         column("spare","Остаток",row=>display(row.spare)),column("budget","Лимит ходов"),
+    ],states.levels);
+    drawTable("economy",rows,[
+        column("level","Уровень"),gameColumn,column("cohort","Режим",row=>row.cohort==="campaign"?"Кампания":"Повтор"),
         column("start","Кошелёк на старте"),column("earned","Награда"),column("balance","После награды"),column("planned","Резерв"),
         column("gap","Δ к резерву",row=>signed(row.gap)),column("shortRate","Ниже резерва",row=>display(row.shortRate,pct)),
         column("shortAmount","Средняя нехватка"),column("banks","Наград"),
-    ],states.levels);
+    ],states.economy);
     drawTable("buildings",purchases,[
         building,gameColumn,column("target","План"),column("opens","Доступ"),column("median","Медиана"),
         column("delta","Δ уровней",row=>signed(row.delta)),column("min","Диапазон",row=>row.min+"–"+row.max),
@@ -337,6 +346,7 @@ byId("demo").addEventListener("click",() => {
         :"Отчётов: "+visibleReports().size+".");
 });
 
+byId("import").addEventListener("click",()=>byId("files").click());
 byId("files").addEventListener("change",async event => {
     const results={added:0,repeated:0,invalid:0};
     for (const file of event.target.files) {
