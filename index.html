@@ -6,119 +6,262 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://fra.cloud.appwrite.io; base-uri 'none'; form-action 'none'">
 <title>Game Analytics</title>
 <style>
-:root { color-scheme: light; font-family: system-ui, sans-serif; color: #172a26; background: #f3f5ef; --ink: #172a26; --soft: #51635b; --line: #d7ded4; --cream: #fcfcf7; --green: #376352; --rust: #a64b34; }
+:root {
+    color-scheme: light;
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --paper: #f3f5f7;
+    --surface: #fff;
+    --ink: #1c2834;
+    --muted: #546372;
+    --line: #dce3e9;
+    --quiet: #f6f8fa;
+    --accent: #244e78;
+    --accent-dark: #193956;
+    --accent-soft: #e8f0f7;
+    --warning: #93532b;
+    --good: #256453;
+    --rail: #202c38;
+    --rail-light: #bfceda;
+    --radius: 8px;
+}
 * { box-sizing: border-box; }
-body { margin: 0; }
-header { background: #182f29; color: #fbf9ed; padding: 2rem max(1.25rem, calc((100% - 78rem)/2)); }
-header h1 { font-family: Georgia, serif; margin: 0 0 .45rem; font-size: clamp(1.8rem, 3vw, 2.65rem); font-weight: 500; }
-header p { color: #d7e4dc; margin: .45rem 0 1.15rem; }
-main { max-width: 82rem; padding: 1.4rem 1.5rem 3rem; margin: auto; }
-input, select, button { font: inherit; }
-input::file-selector-button, button, select, input[type=number] { border-radius: .45rem; border: 1px solid var(--line); padding: .53rem .7rem; background: var(--cream); color: var(--ink); }
-input[type=file] { max-width: 100%; }
-button, select, input::file-selector-button { cursor: pointer; }
-.filters, .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; margin: .8rem 0 1.4rem; }
-.filters label { display: grid; gap: .3rem; font-size: .82rem; font-weight: 650; color: var(--soft); }
-.cards > div { padding: .9rem 1rem; border: 1px solid var(--line); border-radius: .65rem; background: var(--cream); }
-.cards strong { display: block; font-size: 1.55rem; font-variant-numeric: tabular-nums; }
-.cards span { color: var(--soft); font-size: .85rem; }
-section { margin: 1.55rem 0; }
-h2 { font-family: Georgia, serif; font-weight: 500; margin: 0 0 .45rem; }
-section > p, #status { color: var(--soft); font-size: .88rem; line-height: 1.55; margin: .35rem 0 .85rem; }
-.scroll { overflow: auto; max-height: 34rem; background: var(--cream); border: 1px solid var(--line); border-radius: .6rem; }
-table { width: 100%; border-collapse: collapse; font-size: .875rem; font-variant-numeric: tabular-nums; }
-th, td { padding: .68rem .72rem; white-space: nowrap; text-align: right; border-bottom: 1px solid #e8ede7; }
+[hidden] { display: none !important; }
+html { scroll-padding-top: 1.25rem; }
+body { margin: 0; background: var(--paper); color: var(--ink); }
+a { color: var(--accent); text-underline-offset: .19em; }
+button, input, select { font: inherit; }
+button, select, summary { cursor: pointer; }
+button, select, input:not([type=file]) { min-height: 36px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+button { padding: .48rem .85rem; font-weight: 600; }
+button:hover:not(:disabled), .action:hover { background: var(--quiet); border-color: #9daebd; }
+button:disabled { cursor: wait; opacity: .63; }
+button.primary, .action.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+button.primary:hover:not(:disabled), .action.primary:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
+input:not([type=file]), select { padding: .32rem .55rem; width: 100%; }
+select {
+    appearance: none;
+    height: 36px;
+    padding-right: 1.65rem;
+    background-image: linear-gradient(45deg, transparent 50%, #56697b 50%), linear-gradient(135deg, #56697b 50%, transparent 50%);
+    background-position: right 14px center, right 10px center;
+    background-size: 4px 4px;
+    background-repeat: no-repeat;
+}
+button[aria-pressed=true] { color: var(--accent); background: var(--accent-soft); border-color: #b6cadd; }
+:focus-visible { outline: 2px solid #3475ae; outline-offset: 3px; }
+.skip { position: fixed; top: .5rem; left: .5rem; z-index: 20; background: #fff; padding: .65rem; transform: translateY(-180%); }
+.skip:focus { transform: none; }
+
+.shell { display: grid; grid-template-columns: 196px minmax(0, 1fr); min-height: 100vh; align-items: start; }
+.sidebar { position: sticky; top: 0; min-height: 100vh; color: var(--rail-light); background: var(--rail); padding: 1.76rem .86rem; }
+.brand { display: block; color: #fff; font-weight: 700; font-size: 1.13rem; letter-spacing: -.025em; padding: 0 .65rem; text-decoration: none; }
+.sidebar nav { display: grid; gap: .22rem; margin-top: 2.45rem; }
+.sidebar nav a { display: block; border-radius: 5px; padding: .58rem .72rem; color: inherit; text-decoration: none; white-space: nowrap; }
+.sidebar nav a:hover, .sidebar nav a[aria-current="location"] { color: white; background: #354552; }
+.sidebar nav a[aria-current="location"] { box-shadow: inset 2px 0 #91b9de; font-weight: 650; }
+main { width: 100%; max-width: 1540px; margin: auto; padding: 2.25rem clamp(1.25rem, 3.2vw, 3.8rem) 4rem; }
+
+.masthead { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: .75rem 1.25rem; margin-bottom: 1.6rem; }
+h1, h2 { margin: 0; line-height: 1.2; letter-spacing: -.035em; }
+h1 { font-size: clamp(2.08rem, 3.3vw, 3rem); font-weight: 720; }
+h2 { font-size: 1.25rem; font-weight: 700; }
+.actions { display: flex; align-items: center; flex-wrap: wrap; gap: .48rem; padding-top: .13rem; }
+.action { display: inline-flex; align-items: center; min-height: 36px; border: 1px solid var(--line); border-radius: 6px; padding: .48rem .85rem; font-weight: 600; background: var(--surface); list-style: none; }
+.action::-webkit-details-marker { display: none; }
+.account { position: relative; }
+.account form { position: absolute; top: calc(100% + .55rem); right: 0; z-index: 9; background: var(--surface); padding: 1rem; width: min(292px, calc(100vw - 2.5rem)); border-radius: var(--radius); border: 1px solid var(--line); box-shadow: 0 8px 20px #202c381a; }
+.account form label { display: grid; gap: .3rem; margin-bottom: .65rem; color: var(--muted); font-weight: 600; }
+.account form .auth-buttons { display: flex; flex-wrap: wrap; gap: .4rem; }
+.auth-note { color: var(--muted); font-size: .86rem; margin: .55rem 0 0; }
+.auth-note:empty { display: none; }
+
+.workspace { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 1.15rem; }
+.filters { border: 0; margin: 0; padding: .95rem 1rem; display: grid; grid-template-columns: 1.2fr 1.1fr 1fr 1.15fr 1fr 1.15fr; gap: .7rem; align-items: end; min-width: 0; }
+.filters label, .range { display: grid; gap: .28rem; font-size: .83rem; font-weight: 600; color: var(--muted); min-width: 0; }
+.filters select, .filters input { font-size: .94rem; font-weight: 500; }
+.range-inputs { display: grid; grid-template-columns: minmax(2.5rem, 1fr) auto minmax(2.5rem, 1fr); align-items: center; gap: .3rem; }
+.range input { padding-inline: .35rem; font-variant-numeric: tabular-nums; }
+.source-line { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .5rem 1rem; align-items: baseline; border-top: 1px solid var(--line); padding: .5rem 1rem; font-size: .86rem; }
+#data-origin { font-weight: 650; color: var(--accent); }
+#status, .section-note, .auth-note { color: var(--muted); }
+#status { margin: 0; text-align: right; }
+#reset { min-height: 0; border: 0; color: var(--accent); padding: .12rem .25rem; }
+.cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .75rem; margin-bottom: 1.15rem; }
+.cards > div { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: .82rem 1rem .86rem; min-width: 0; }
+.cards strong { display: block; font-size: clamp(1.5rem, 2.2vw, 2.2rem); letter-spacing: -.035em; font-weight: 690; line-height: 1.12; font-variant-numeric: tabular-nums; margin-top: .22rem; }
+.cards span { display: block; color: var(--muted); font-size: .85rem; }
+
+.panel { margin: 0 0 1.15rem; border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius); min-width: 0; }
+.panel-head { padding: 1.15rem 1.25rem .99rem; display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: .45rem .8rem; }
+.panel-head > div { min-width: 0; }
+.panel-head p, .section-note { margin: .32rem 0 0; font-size: .87rem; line-height: 1.48; }
+.chart { padding: 0 1.25rem 1.25rem; display: grid; row-gap: .48rem; }
+.chart-axis, .chart-row { display: grid; grid-template-columns: minmax(112px, 1.05fr) minmax(60px, 4fr) 3.8rem 6.8rem; align-items: center; gap: .8rem; }
+.chart-axis { font-size: .78rem; color: var(--muted); }
+.axis-scale { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+.chart-row { min-height: 30px; }
+.chart-row a { color: var(--ink); font-weight: 625; overflow-wrap: anywhere; }
+.chart-value, .chart-count { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.chart-value { font-weight: 700; }
+.chart-count { font-size: .82rem; color: var(--muted); }
+.bar { height: 10px; background: #edf1f5; border-radius: 2px; overflow: hidden; }
+.bar span { display: block; height: 100%; border-radius: 2px; background: var(--accent); }
+.bar span.linden { background: #288071; }
+.scroll { overflow: auto; max-height: 32rem; border-top: 1px solid var(--line); }
+table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .88rem; font-variant-numeric: tabular-nums; }
+th, td { padding: .61rem .85rem; white-space: nowrap; text-align: right; border-bottom: 1px solid #e8edf1; }
 th:first-child, td:first-child { text-align: left; }
-th { position: sticky; top: 0; background: #e9eee5; font-size: .77rem; z-index: 1; }
-tbody th { position: static; }
-th button { font: inherit; font-weight: 700; border: none; background: transparent; padding: 0; text-align: inherit; }
-tr:hover td { background: #eef4ed; }
-.neg { color: var(--rust); font-weight: 650; }
-.pos { color: var(--green); font-weight: 650; }
-.chart { display: grid; grid-template-columns: minmax(2rem, max-content) 1fr 3.2rem; align-items: center; gap: .4rem .8rem; max-width: 42rem; font-size: .85rem; }
-.bar { height: .65rem; border-radius: 2rem; background: #e5e9e3; overflow: hidden; }
-.bar span { display: block; height: 100%; background: var(--rust); border-radius: inherit; }
-.empty { padding: 1.4rem; color: var(--soft); }
-summary { cursor: pointer; color: var(--green); }
-#building-detail { margin-top: .8rem; }
-#cloud { margin-top: 1.15rem; display: flex; flex-wrap: wrap; align-items: end; gap: .55rem; }
-#cloud label { display: grid; gap: .25rem; font-size: .82rem; }
-#cloud input { border-radius: .45rem; border: 1px solid var(--line); padding: .53rem .7rem; max-width: 100%; }
-#cloud [hidden], #cloud[hidden] { display: none; }
-.apple { margin: .85rem 0 0; font-size: .83rem; }
-.apple a { color: #d7e4dc; }
-:is(input, button, select)[hidden] { display: none; }
-:focus-visible { outline: 2px solid #a95036; outline-offset: 3px; }
+thead th { position: sticky; top: 0; z-index: 1; background: var(--quiet); color: #3a4b5c; font-weight: 700; }
+thead th:first-child { left: 0; z-index: 2; }
+tbody th { position: sticky; left: 0; background: var(--surface); z-index: 1; font-weight: 650; }
+tbody tr { scroll-margin-top: 40px; }
+tbody tr:nth-child(even) :is(td, th) { background: #fafbfd; }
+tbody tr:hover :is(td,th), tbody tr:target :is(td,th) { background: var(--accent-soft); }
+tbody tr:last-child :is(td,th) { border-bottom: 0; }
+th button { font: inherit; min-height: 0; border: none; background: transparent; padding: .12rem 0; color: inherit; }
+th[aria-sort] button::after { display: inline-block; margin-left: .35em; font-size: .75em; color: var(--accent); }
+th[aria-sort=ascending] button::after { content: "↑"; }
+th[aria-sort=descending] button::after { content: "↓"; }
+.empty { padding: 1.15rem 1.25rem; color: var(--muted); }
+.chart .empty { padding: .7rem 0 .25rem; }
+.neg { color: var(--warning); font-weight: 650; }
+.pos { color: var(--good); font-weight: 650; }
+.panel details { border-top: 1px solid var(--line); }
+.panel summary { padding: .7rem 1.25rem; color: var(--accent); font-weight: 600; }
+.apple-links { display: flex; gap: .72rem; font-size: .87rem; }
+
+@media (max-width: 1200px) {
+    .shell { grid-template-columns: 165px minmax(0, 1fr); }
+    .filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+    html { scroll-padding-top: 6rem; }
+    .shell { display: block; }
+    .sidebar { min-height: 0; padding: .65rem 1rem .42rem; z-index: 8; }
+    .brand { padding: 0; font-size: .96rem; }
+    .sidebar nav { display: flex; overflow: auto; gap: .18rem; margin-top: .35rem; scrollbar-width: thin; }
+    .sidebar nav a { padding: .33rem .52rem; font-size: .82rem; }
+    .sidebar nav a[aria-current="location"] { box-shadow: inset 0 -2px #91b9de; }
+    main { padding: 1.15rem 1rem 2rem; }
+    .masthead { margin-bottom: 1rem; }
+    .actions { position: relative; }
+    .account { position: static; }
+    .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+    .cards > div { padding: .66rem; }
+    .panel-head { padding: .95rem .95rem .85rem; }
+    .chart { padding: 0 .95rem .95rem; }
+    .source-line { grid-template-columns: minmax(0, 1fr) auto; }
+    #status { grid-row: 2; grid-column: 1 / -1; text-align: left; }
+    #reset { grid-row: 1; grid-column: 2; justify-self: end; }
+}
+@media (max-width: 440px) {
+    .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .chart-axis, .chart-row { grid-template-columns: minmax(78px, 1fr) minmax(42px, 2fr) 2.3rem 3.7rem; gap: .35rem; }
+    .chart-row { font-size: .84rem; }
+    .chart-count { font-size: .74rem; }
+    .chart-axis .chart-count { white-space: normal; }
+    .axis-scale span:nth-child(even) { display: none; }
+}
 </style>
 </head>
 <body>
-<header>
-  <h1>Game Analytics</h1>
-  <p>Попытки, ресурсы и стройка в Bellmere и Linden</p>
-  <input id="files" type="file" accept=".json,application/json" multiple hidden>
-  <button id="import" type="button">Импорт JSON</button>
-  <button id="demo" type="button">Показать пример</button>
-  <form id="cloud" hidden>
-    <label id="email-field">Рабочий email<input id="email" type="email" autocomplete="email" required></label>
-    <label id="code-field" hidden>Код из письма<input id="code" type="text" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" disabled></label>
-    <button id="login" type="submit">Получить код</button>
-    <button id="refresh" type="button" hidden>Обновить отчёты</button>
-    <button id="logout" type="button" hidden>Выйти</button>
-  </form>
-  <p class="apple">App Store Connect Analytics · <a href="https://appstoreconnect.apple.com/apps/6830562867/analytics">Bellmere</a> · <a href="https://appstoreconnect.apple.com/apps/6842005772/analytics">Linden</a></p>
-</header>
-<main>
-  <section id="apple-summary" hidden>
-    <h2>App Analytics</h2>
-    <p id="apple-period" role="status">Войди, чтобы увидеть загрузки, сессии и поступления из App Store Connect.</p>
-    <div id="apple-table" class="scroll" hidden></div>
-  </section>
-  <p id="status" role="status">Загрузите JSON-отчёты из меню «Отчёты по балансу».</p>
-  <div class="filters">
-    <label>Игра<select id="game"><option value="">Все игры</option><option value="bellmere">Bellmere</option><option value="linden">Linden</option></select></label>
-    <label>Сборка<select id="version"></select></label>
-    <label>Поле<select id="layout"><option value="">Все</option><option value="portrait">Портретное</option><option value="wide">Широкое</option></select></label>
-    <label>Прохождение<select id="cohort"><option value="campaign">Кампания</option><option value="replay">Перепрохождения</option><option value="">Оба</option></select></label>
-    <label>Валюта<select id="currency"><option value="0">Монеты</option><option value="1">Угощения</option><option value="2">Материалы</option></select></label>
-    <label>От уровня<input id="min" type="number" value="0" min="0" max="100"></label>
-    <label>До уровня<input id="max" type="number" value="100" min="1" max="100"></label>
+<a class="skip" href="#overview">К отчётам</a>
+<div class="shell">
+<aside class="sidebar">
+  <a class="brand" href="#overview">Game Analytics</a>
+  <nav aria-label="Разделы панели">
+    <a href="#overview" aria-current="location">Обзор</a>
+    <a href="#difficulty">Уровни</a>
+    <a href="#resources">Ресурсы</a>
+    <a href="#market">Стройка</a>
+    <a href="#moves">Бустеры</a>
+    <a id="apple-nav" href="#apple-summary" hidden>App Store</a>
+  </nav>
+</aside>
+<main id="overview">
+  <header class="masthead">
+    <h1>Баланс игр</h1>
+    <div class="actions">
+      <input id="files" type="file" accept=".json,application/json" multiple hidden>
+      <button id="demo" type="button" aria-pressed="false">Показать пример</button>
+      <button id="import" type="button">Импорт JSON</button>
+      <details class="account" id="account" hidden>
+        <summary class="action primary" id="account-label">Войти</summary>
+        <form id="cloud" hidden>
+          <label id="email-field">Рабочий email<input id="email" type="email" autocomplete="email" required></label>
+          <label id="code-field" hidden>Код из письма<input id="code" type="text" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" disabled></label>
+          <div class="auth-buttons">
+            <button id="login" class="primary" type="submit">Получить код</button>
+            <button id="change-email" type="button" hidden>Другой email</button>
+            <button id="refresh" type="button" hidden>Обновить отчёты</button>
+            <button id="logout" type="button" hidden>Выйти</button>
+          </div>
+          <p id="auth-note" class="auth-note" role="status"></p>
+        </form>
+      </details>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <fieldset class="filters" aria-label="Фильтры игровых отчётов">
+      <label>Игра<select id="game"><option value="">Все игры</option><option value="bellmere">Bellmere</option><option value="linden">Linden</option></select></label>
+      <label>Сборка<select id="version"></select></label>
+      <label>Поле<select id="layout"><option value="">Все поля</option><option value="portrait">Портретное</option><option value="wide">Широкое</option></select></label>
+      <label>Режим уровней<select id="cohort"><option value="campaign">Кампания</option><option value="replay">Повтор</option><option value="">Все режимы</option></select></label>
+      <label>Валюта<select id="currency"><option value="0">Монеты</option><option value="1">Угощения</option><option value="2">Материалы</option></select></label>
+      <div class="range">Диапазон уровней<div class="range-inputs"><input id="min" type="number" value="0" min="0" max="100" aria-label="От уровня"><span aria-hidden="true">–</span><input id="max" type="number" value="100" min="1" max="100" aria-label="До уровня"></div></div>
+    </fieldset>
+    <div class="source-line"><span id="data-origin">Источник данных</span><p id="status" role="status">Войди или импортируй отчёт из игры.</p><button id="reset" type="button">Сбросить</button></div>
   </div>
-  <div id="cards" class="cards"></div>
-  <section>
-    <h2>Где кончаются ходы</h2>
-    <p>До восьми уровней с самой высокой долей попыток, в которых закончились ходы. Минимум пять попыток на уровень.</p>
+
+  <div id="cards" class="cards" aria-label="Сводка игровых отчётов"></div>
+
+  <section class="panel" aria-labelledby="pressure-title">
+    <div class="panel-head"><div><h2 id="pressure-title">Где кончаются ходы</h2><p class="section-note">Уровни с наибольшей долей попыток без ходов. В выборку входят уровни с пятью попытками и больше.</p></div></div>
     <div id="chart" class="chart"></div>
   </section>
-  <section>
-    <h2>Сложность уровней</h2>
-    <p>«С первой» считается среди первых наблюдаемых попыток, завершившихся победой или исчерпанием ходов. Остаток ходов измерен в момент достижения цели. Нажми заголовок столбца для сортировки.</p>
-    <div id="levels" class="scroll"></div>
+
+  <section id="difficulty" class="panel">
+    <div class="panel-head"><div><h2>Сложность уровней</h2><p class="section-note">В «С первой» входят первые наблюдаемые попытки с победой или исчерпанием ходов. Остаток ходов фиксируется в момент достижения цели.</p></div></div>
+    <div id="levels" class="scroll" role="region" aria-label="Таблица сложности уровней"></div>
   </section>
-  <section>
-    <h2>Ресурсы · план и факт</h2>
-    <p>Игра рассчитывает резерв для обязательной стройки после награды. Средняя нехватка считается среди случаев, когда игроку ресурсов не хватило.</p>
-    <div id="economy" class="scroll"></div>
+
+  <section id="resources" class="panel">
+    <div class="panel-head"><div><h2>Ресурсы · план и факт</h2><p class="section-note">После награды игра рассчитывает резерв на обязательную стройку. Нехватка показана среди случаев с остатком ниже резерва.</p></div></div>
+    <div id="economy" class="scroll" role="region" aria-label="Таблица ресурсов"></div>
   </section>
-  <section>
-    <h2>Стройка · план и факт</h2>
-    <p>Плановый уровень и уровень доступа взяты из кампании. Факт — медиана и диапазон числа пройденных уровней в момент покупки. Время считается от включения отчётов. Для повторных покупок декораций учитывается каждая оплата.</p>
-    <div id="buildings" class="scroll"></div>
-    <details><summary>Когда купили каждое здание</summary><div id="building-detail" class="scroll"></div></details>
+
+  <section id="market" class="panel">
+    <div class="panel-head"><div><h2>Стройка · план и факт</h2><p class="section-note">Факт показывает, сколько уровней было пройдено к покупке. Минуты активной игры отсчитываются от включения отчётов.</p></div></div>
+    <div id="buildings" class="scroll" role="region" aria-label="План и факт по зданиям"></div>
+    <details><summary>Когда купили каждое здание</summary><div id="building-detail" class="scroll" role="region" aria-label="Покупки по числу пройденных уровней"></div></details>
   </section>
-  <section>
-    <h2>Дополнительные ходы</h2>
-    <p>Подарки, использование запаса и оплаты, которые завершились на том же экране. Полную выручку и оплаты смотри в App Store Connect Analytics.</p>
-    <div id="boosters" class="scroll"></div>
+
+  <section id="moves" class="panel">
+    <div class="panel-head"><div><h2>Дополнительные ходы</h2><p class="section-note">Подарки, использование запаса и оплаты, которые завершились на том же экране. Суммы поступлений доступны в App Store.</p></div></div>
+    <div id="boosters" class="scroll" role="region" aria-label="Использование и покупки дополнительных ходов"></div>
+  </section>
+
+  <section id="apple-summary" class="panel" hidden>
+    <div class="panel-head">
+      <div><h2>App Store Connect</h2><p id="apple-period" class="section-note" role="status">Войди, чтобы увидеть загрузки, сессии и поступления.</p></div>
+      <div class="apple-links"><a href="https://appstoreconnect.apple.com/apps/6830562867/analytics">Bellmere ↗</a><a href="https://appstoreconnect.apple.com/apps/6842005772/analytics">Linden ↗</a></div>
+    </div>
+    <div id="apple-table" class="scroll" role="region" aria-label="Таблица App Store Connect" tabindex="0" hidden></div>
   </section>
 </main>
+</div>
 <script>
 "use strict";
 const byId = id => document.getElementById(id);
 const reports = new Map();
 let cloudReports = new Map();
+let cloudLoaded = false;
 let showingDemo = false;
 const counters = ["attempts","initial_attempts","wins","initial_wins","exhausted","retries","continues","restarts","moves_left","banks","nominal_moves","gifts_used","stock_used","checkout_started","packs_bought"];
 const wallets = ["start_wallet","rewards","end_wallet","reserve","shortfalls","shortfall_amount"];
+const reportFields = ["schema","id","game","layout","version","levels","buildings","level","cohort",
+    "building","cleared","target","opens","count","active_seconds","cost","wallet_after",...counters,...wallets];
 const states = {levels: {key:"level", direction:1}, economy: {key:"level", direction:1}, buildings: {key:"target", direction:1}, boosters: {key:"level", direction:1}};
 const number = Intl.NumberFormat("ru", {maximumFractionDigits:1});
 const pct = Intl.NumberFormat("ru", {style:"percent", maximumFractionDigits:0});
@@ -128,7 +271,7 @@ const ratio = (x,y) => y ? x/y : null;
 const display = (x, format=number) => x === null || x === undefined ? "—" : format.format(x);
 
 function valid(report) {
-    return report && report.schema === 1 && /^[0-9a-f]{32}$/.test(report.id)
+    return report && report.schema === 1 && typeof report.id === "string" && /^[0-9a-f]{32}$/.test(report.id)
         && typeof report.game === "string" && /^[a-z0-9_-]{1,48}$/.test(report.game)
         && ["portrait","wide"].includes(report.layout)
         && typeof report.version === "string" && /^[\d.-]{1,48}$/.test(report.version)
@@ -137,7 +280,7 @@ function valid(report) {
         && report.levels.every(row => row && count(row.level) && row.level >= 1 && row.level <= 100
             && ["campaign","replay"].includes(row.cohort) && counters.every(key => count(row[key]))
             && wallets.every(key => triplet(row[key])))
-        && report.buildings.every(row => row && /^[a-z0-9_]+$/.test(row.building)
+        && report.buildings.every(row => row && typeof row.building === "string" && /^[a-z0-9_]+$/.test(row.building)
             && count(row.cleared) && row.cleared <= 100 && count(row.count) && row.count > 0 && count(row.active_seconds)
             && [row.target,row.opens].every(item => item === null || (count(item) && item <= 100))
             && triplet(row.cost) && triplet(row.wallet_after));
@@ -184,35 +327,45 @@ function aggregate(selected, from, to, cohort, slot) {
         wallet:ratio(row.wallet_after[slot],row.count), minutes:ratio(row.active_seconds,row.count*60)});
     const purchases = [...buildings.values()].map(row => {
         const bins = [...row.hist.entries()].sort((a,b) => a[0]-b[0]);
-        let total=0, median=bins[0][0];
-        for (const [level, count] of bins) { total+=count; if (total >= Math.ceil(row.count/2)) { median=level; break; } }
+        let total=0, lower, median;
+        for (const [level, count] of bins) {
+            total+=count;
+            if (total>=Math.ceil(row.count/2)) lower ??= level;
+            if (total>Math.floor(row.count/2)) { median=(lower+level)/2; break; }
+        }
         return {...amounts(row), median, min:bins[0][0], max:bins.at(-1)[0], delta:row.target === null ? null : median-row.target};
     });
     return {rows, purchases, detail:[...detail.values()].map(amounts)};
 }
 
-const gameName = game => ({bellmere:"Bellmere",linden:"Linden"})[game] || game;
+const gameName = game => ({__proto__:null,bellmere:"Bellmere",linden:"Linden"})[game] || game;
 const name = key => key.replaceAll("_"," ");
 const cell = (value, className) => ({value,className});
 const signed = n => cell(n > 0 ? "+"+display(n) : display(n), n < 0 ? "neg" : n > 0 ? "pos" : "");
 const column = (key,title,format) => ({key,title,format});
+const levelRowId = row => ["level",row.game,row.cohort,row.level].join("-");
 
 function drawTable(id,rows,columns,sort) {
     const host=byId(id);
     host.replaceChildren();
+    host.tabIndex=rows.length ? 0 : -1;
     if (!rows.length) {
         const empty=document.createElement("div"); empty.className="empty"; empty.textContent="По этим фильтрам пока нет наблюдений."; host.append(empty); return;
     }
     const table=document.createElement("table"), head=table.createTHead().insertRow();
-    for (const col of columns) {
+    for (const [index,col] of columns.entries()) {
         const th=document.createElement("th");
+        th.scope="col";
         const button=document.createElement("button");
         button.textContent=col.title;
         if (sort && sort.key === col.key) th.setAttribute("aria-sort",sort.direction === 1 ? "ascending" : "descending");
         button.addEventListener("click",() => {
             if (!states[id]) states[id]={key:col.key,direction:1};
             else { states[id].direction=states[id].key === col.key ? -states[id].direction : 1; states[id].key=col.key; }
-            render();
+            const top=host.scrollTop, left=host.scrollLeft;
+            drawTable(id,rows,columns,states[id]);
+            host.scrollTo(left,top);
+            host.querySelectorAll("thead button")[index].focus({preventScroll:true});
         });
         th.append(button); head.append(th);
     }
@@ -227,11 +380,17 @@ function drawTable(id,rows,columns,sort) {
     const body=table.createTBody();
     for (const row of rows) {
         const tr=body.insertRow();
-        for (const col of columns) {
-            const td=tr.insertCell();
+        if (id==="levels") {
+            tr.id=levelRowId(row);
+            tr.tabIndex=-1;
+        }
+        for (const [index,col] of columns.entries()) {
+            const td=document.createElement(index===0 ? "th" : "td");
+            if (index===0) td.scope="row";
             const value=col.format ? col.format(row) : display(row[col.key]);
             if (typeof value === "object") { td.textContent=value.value; td.className=value.className; }
             else td.textContent=value;
+            tr.append(td);
         }
     }
     host.append(table);
@@ -240,7 +399,11 @@ function drawTable(id,rows,columns,sort) {
 function render() {
     const game=byId("game").value, version=byId("version").value, layout=byId("layout").value;
     const slot=+byId("currency").value, cohort=byId("cohort").value;
-    const from=Math.max(0,Number(byId("min").value)), to=Math.min(100,Number(byId("max").value));
+    const min=byId("min"), max=byId("max");
+    const from=Math.max(0,Math.min(100,Number(min.value || min.defaultValue)));
+    const to=Math.max(1,Math.min(100,Number(max.value || max.defaultValue)));
+    min.setAttribute("aria-invalid",String(from>to));
+    max.setAttribute("aria-invalid",String(from>to));
     const selected=[...visibleReports().values()].filter(item => (!game || item.game===game)
         && (!version || item.version===version) && (!layout || item.layout===layout));
     const {rows,purchases,detail}=aggregate(selected,from,to,cohort,slot);
@@ -251,22 +414,53 @@ function render() {
     const cards=byId("cards");
     cards.replaceChildren();
     for (const [label,value] of [
-        ["Попытки",display(total.attempts)],["С первой попытки",display(ratio(total.initial_wins,total.initial_attempts),pct)],
-        ["Нажатия Try Again",display(total.retries)],["Попытки без ходов",display(ratio(total.exhausted,total.attempts),pct)],
-        ["Построено",display(purchases.reduce((sum,row) => sum+row.count,0))],
+        ["Попытки",display(rows.length ? total.attempts : null)],["С первой попытки",display(ratio(total.initial_wins,total.initial_attempts),pct)],
+        ["Нажатия Try Again",display(rows.length ? total.retries : null)],["Попытки без ходов",display(ratio(total.exhausted,total.attempts),pct)],
+        ["Покупки зданий",display(from<=to && (rows.length || purchases.length) ? purchases.reduce((sum,row) => sum+row.count,0) : null)],
     ]) {
         const box=document.createElement("div"), strong=document.createElement("strong"), span=document.createElement("span");
-        strong.textContent=value; span.textContent=label; box.append(strong,span); cards.append(box);
+        strong.textContent=value; span.textContent=label; box.append(span,strong); cards.append(box);
     }
     const chart=byId("chart"); chart.replaceChildren();
-    const ranked=rows.filter(row => row.attempts>=5 && row.exhausted>0).sort((a,b) => b.exhaustion-a.exhaustion).slice(0,8);
-    if (!ranked.length) chart.textContent="Недостаточно данных";
+    const rankable=rows.filter(row => row.attempts>=5);
+    const ranked=rankable.filter(row => row.exhausted>0).sort((a,b) => b.exhaustion-a.exhaustion || b.attempts-a.attempts).slice(0,8);
+    if (!ranked.length) {
+        const message=document.createElement("div");
+        message.className="empty";
+        message.textContent=from>to ? "Начало диапазона должно быть не больше конца."
+            : rankable.length ? "В этой выборке ходы не заканчивались."
+            : "Пока нет уровней с пятью попытками в выбранной выборке.";
+        chart.append(message);
+    } else {
+        const axis=document.createElement("div"), scale=document.createElement("div");
+        axis.className="chart-axis";
+        scale.className="axis-scale";
+        for (const tick of ["0%","25%","50%","75%","100%"]) {
+            const mark=document.createElement("span"); mark.textContent=tick; scale.append(mark);
+        }
+        const sample=document.createElement("span");
+        sample.className="chart-count";
+        sample.textContent="Без ходов / все";
+        axis.append(document.createElement("span"),scale,document.createElement("span"),sample);
+        chart.append(axis);
+    }
     for (const row of ranked) {
-        const label=document.createElement("span"), bar=document.createElement("div"), fill=document.createElement("span"), value=document.createElement("span");
-        label.textContent=(game ? "" : gameName(row.game)+" · ")+row.level+(cohort ? "" : row.cohort==="campaign" ? " · кампания" : " · повтор");
-        bar.className="bar"; fill.style.width=Math.min(100,row.exhaustion*100)+"%"; bar.append(fill);
-        value.textContent=display(row.exhaustion,pct); value.title=gameName(row.game)+" · "+row.exhausted+" / "+row.attempts;
-        chart.append(label,bar,value);
+        const line=document.createElement("div"), label=document.createElement("a"), bar=document.createElement("div");
+        const fill=document.createElement("span"), value=document.createElement("span"), sample=document.createElement("span");
+        line.className="chart-row";
+        label.href="#"+levelRowId(row);
+        label.textContent=(game ? "Уровень " : gameName(row.game)+" · ")+row.level+(cohort ? "" : row.cohort==="campaign" ? " · кампания" : " · повтор");
+        bar.className="bar";
+        bar.setAttribute("aria-hidden","true");
+        fill.className=row.game;
+        fill.style.width=Math.min(100,row.exhaustion*100)+"%";
+        bar.append(fill);
+        value.className="chart-value";
+        value.textContent=display(row.exhaustion,pct);
+        sample.className="chart-count";
+        sample.textContent=display(row.exhausted)+" / "+display(row.attempts);
+        line.append(label,bar,value,sample);
+        chart.append(line);
     }
     const gameColumn=column("game","Игра",row=>gameName(row.game));
     const building=column("bld","Здание",row=>name(row.bld));
@@ -274,7 +468,7 @@ function render() {
         column("level","Уровень"),gameColumn,column("cohort","Режим",row=>row.cohort==="campaign"?"Кампания":"Повтор"),
         column("attempts","Попытки"),column("wins","Победы"),
         column("firstRate","С первой",row=>display(row.firstRate,pct)+ (row.initial_attempts ? " ("+row.initial_attempts+")" : "")),
-        column("exhaustion","Без ходов",row=>display(row.exhaustion,pct)),column("retries","Try Again"),column("continues","+5 ходов"),
+        column("exhaustion","Без ходов",row=>display(row.exhaustion,pct)),column("retries","Try Again"),column("restarts","Restart"),column("continues","+5 ходов"),
         column("spare","Остаток",row=>display(row.spare)),column("budget","Лимит ходов"),
     ],states.levels);
     drawTable("economy",rows,[
@@ -285,7 +479,8 @@ function render() {
     ],states.economy);
     drawTable("buildings",purchases,[
         building,gameColumn,column("target","План"),column("opens","Доступ"),column("median","Медиана"),
-        column("delta","Δ уровней",row=>signed(row.delta)),column("min","Диапазон",row=>row.min+"–"+row.max),
+        column("delta","К плану, уровни",row=>cell(row.delta>0 ? "+"+display(row.delta) : display(row.delta),row.delta>0 ? "neg" : "")),
+        column("min","Диапазон",row=>row.min===row.max ? row.min : row.min+"–"+row.max),
         column("count","Покупки"),column("minutes","Минуты"),column("costValue","Цена"),column("wallet","Остаток"),
     ],states.buildings);
     drawTable("building-detail",detail,[
@@ -299,32 +494,41 @@ function render() {
     ],states.boosters);
 }
 
-function accept(target, report, results) {
-    if (!valid(report)) results.invalid++;
-    else if (target.has(report.id)) results.repeated++;
-    else { target.set(report.id,report); results.added++; }
+function accept(target, report, results, existing) {
+    if (!valid(report)) { results.invalid++; return; }
+    const previous=target.get(report.id) || existing?.get(report.id);
+    if (previous) {
+        if (JSON.stringify(previous,reportFields)===JSON.stringify(report,reportFields)) results.repeated++;
+        else results.conflicts++;
+    } else { target.set(report.id,report); results.added++; }
 }
 
 function demoReports() {
     return new Map(["bellmere","linden"].map((game,index) => {
         const id=String(index+1).repeat(32);
-        const levels=[4,5,6,7,8,9].map(level => {
-            const harder=level === (index===0 ? 6 : 8);
-            return {level,cohort:"campaign",attempts:harder?33:18,nominal_moves:harder?594:360,
-                initial_attempts:16,initial_wins:harder?6:14,wins:16,exhausted:harder?16:2,
-                retries:harder?13:2,continues:harder?3:0,restarts:1,gifts_used:harder?2:0,
-                stock_used:0,checkout_started:harder?1:0,packs_bought:harder?1:0,moves_left:harder?32:116,
-                banks:16,start_wallet:[1310,390,180],rewards:[640,128,64],end_wallet:[1216,288,160],
-                reserve:[harder?1552:1040,176,112],shortfalls:[harder?9:2,1,1],shortfall_amount:[180,4,3]};
+        const samples=index===0 ? [[40,9],[41,11],[55,24],[39,13],[37,10],[34,5]]
+            : [[34,5],[31,8],[42,10],[41,13],[60,33],[36,16]];
+        const levels=samples.map(([attempts,exhausted],offset) => {
+            const level=offset+4, wins=attempts-exhausted-2, harder=exhausted/attempts>.4;
+            return {level,cohort:"campaign",attempts,nominal_moves:attempts*(18+index),
+                initial_attempts:wins+4,initial_wins:wins-(harder?8:3),wins,exhausted,
+                retries:Math.floor(exhausted*.78),continues:harder?4:1,restarts:1,gifts_used:harder?2:1,
+                stock_used:harder?1:0,checkout_started:harder?3:0,packs_bought:harder?1:0,moves_left:wins*(harder?2:5),
+                banks:wins,start_wallet:[attempts*(47+level),attempts*9,attempts*5],
+                rewards:[wins*40,wins*8,wins*4],end_wallet:[wins*(65+level),wins*16,wins*9],
+                reserve:[wins*(harder?96:62),wins*14,wins*7],shortfalls:[harder?9:2,1,1],shortfall_amount:[180,4,3]};
         });
-        const buildings=[5,6,7].map(cleared => ({building:"market_stall",cleared,target:5,opens:4,count:cleared-3,
-            active_seconds:(cleared-3)*610,cost:[(cleared-3)*75,10,5],wallet_after:[176,29,25]}));
-        return [id,{schema:1,id,game,version:"0.0-0",layout:"portrait",levels,buildings}];
+        const buildings=[{building:"market_stall",cleared:5,target:5,opens:4,count:11-index},
+            {building:"market_stall",cleared:6,target:5,opens:4,count:9+index},
+            {building:"gate",cleared:4+index,target:4,opens:3,count:14-index}].map(row=>({...row,
+                active_seconds:row.count*row.cleared*175,cost:[row.count*75,row.count*10,row.count*4],
+                wallet_after:[row.count*30,row.count*5,row.count*2]}));
+        return [id,{schema:1,id,game,version:index===0?"1.0.8-55":"1.0.1-12",layout:"portrait",levels,buildings}];
     }));
 }
 
 function visibleReports() {
-    return showingDemo ? demoReports() : new Map([...cloudReports,...reports]);
+    return showingDemo ? demoReports() : new Map([...reports,...cloudReports]);
 }
 
 function updateFilters() {
@@ -341,30 +545,33 @@ function updateFilters() {
 
 function showData(status) {
     updateFilters();
-    byId("status").textContent=status;
+    const total=visibleReports().size;
+    const source=showingDemo ? "Демонстрационные данные" : cloudLoaded ? (reports.size ? "Appwrite и файлы" : "Appwrite")
+        : reports.size ? "Импортированные отчёты" : "Источник данных";
+    byId("data-origin").textContent=source;
+    byId("status").textContent=status || (total ? "Отчётов: "+total : cloudLoaded ? "Игровых отчётов пока нет." : "Войди или импортируй отчёт из игры.");
+    byId("demo").setAttribute("aria-pressed",String(showingDemo));
+    byId("demo").textContent=showingDemo?"Закрыть пример":"Показать пример";
     render();
 }
 
 byId("demo").addEventListener("click",() => {
     showingDemo=!showingDemo;
-    byId("demo").textContent=showingDemo?"Закрыть пример":"Показать пример";
-    showData(showingDemo?"Демонстрационные данные. Цифры приведены для примера."
-        :"Отчётов: "+visibleReports().size+".");
+    showData();
 });
 
 byId("import").addEventListener("click",()=>byId("files").click());
 byId("files").addEventListener("change",async event => {
-    const results={added:0,repeated:0,invalid:0};
+    const results={added:0,repeated:0,conflicts:0,invalid:0};
     for (const file of event.target.files) {
         try {
             if (file.size>8*1024*1024) throw Error();
-            accept(reports,JSON.parse(await file.text()),results);
+            accept(reports,JSON.parse(await file.text()),results,cloudReports);
         } catch { results.invalid++; }
     }
     event.target.value="";
     showingDemo=false;
-    byId("demo").textContent="Показать пример";
-    showData("Отчётов: "+visibleReports().size+". Добавлено: "+results.added+" · Дубли: "+results.repeated+" · Ошибки: "+results.invalid+".");
+    showData("Добавлено: "+results.added+" · Дубли: "+results.repeated+" · Ошибки: "+results.invalid+" · Конфликты ID: "+results.conflicts);
 });
 
 const endpoint="https://fra.cloud.appwrite.io/v1";
@@ -391,12 +598,14 @@ async function appwrite(path, method="GET", body) {
 
 function loginState() {
     const signedIn=Boolean(sessionCookie);
+    byId("account-label").textContent=signedIn ? "Аккаунт" : "Войти";
     byId("email-field").hidden=signedIn;
     byId("email").disabled=signedIn || Boolean(tokenUser);
     byId("code-field").hidden=signedIn || !tokenUser;
     byId("code").disabled=signedIn || !tokenUser;
     byId("login").hidden=signedIn;
     byId("login").textContent=tokenUser?"Войти":"Получить код";
+    byId("change-email").hidden=signedIn || !tokenUser;
     byId("refresh").hidden=!signedIn;
     byId("logout").hidden=!signedIn;
 }
@@ -462,7 +671,7 @@ async function loadAppleSnapshot() {
 
 async function loadFromServer() {
     const refresh=byId("refresh"), logout=byId("logout"), fetched=new Map();
-    const results={added:0,repeated:0,invalid:0};
+    const results={added:0,repeated:0,conflicts:0,invalid:0};
     refresh.disabled=logout.disabled=true;
     byId("status").textContent="Загружаем отчёты из Appwrite…";
     try {
@@ -474,21 +683,27 @@ async function loadFromServer() {
             const params=new URLSearchParams({total:"false"});
             for (const query of queries) params.append("queries[]",JSON.stringify(query));
             const page=(await appwrite(rowsPath+"?"+params)).rows;
-            for (const row of page) accept(fetched,JSON.parse(row.payload),results);
+            for (const row of page) {
+                try { accept(fetched,JSON.parse(row.payload),results); }
+                catch { results.invalid++; }
+            }
             const next=page.length===50 ? page[49].$id : null;
             if (next && next===cursor) throw new Error("Repeated page");
             cursor=next;
         } while (cursor);
         cloudReports=fetched;
+        cloudLoaded=true;
         showingDemo=false;
-        byId("demo").textContent="Показать пример";
-        showData("Отчётов: "+visibleReports().size+". В Appwrite: "+fetched.size+".");
+        const issues=results.invalid+results.conflicts;
+        showData(issues ? "Отчётов: "+visibleReports().size+" · Пропущено: "+issues : undefined);
     } catch (error) {
         if (error.status===401 || error.status===403) {
             sessionCookie="";
             cloudReports.clear();
+            cloudLoaded=false;
             hideAppleSnapshot();
             loginState();
+            byId("auth-note").textContent="Для отчётов нужен доступ команды Balance Readers.";
             showData("Для чтения отчётов нужен доступ команды Balance Readers.");
         } else {
             byId("status").textContent="Appwrite не ответил. Можно загрузить JSON-файлы вручную.";
@@ -500,8 +715,18 @@ async function loadFromServer() {
 }
 
 if (location.origin==="https://corepunch.github.io") {
+    byId("account").hidden=false;
     byId("cloud").hidden=false;
     byId("apple-summary").hidden=false;
+    byId("apple-nav").hidden=false;
+    const authNote=byId("auth-note");
+    byId("change-email").addEventListener("click",() => {
+        tokenUser="";
+        byId("code").value="";
+        authNote.textContent="";
+        loginState();
+        byId("email").focus();
+    });
     byId("cloud").addEventListener("submit",async event => {
         event.preventDefault();
         const button=byId("login");
@@ -512,20 +737,25 @@ if (location.origin==="https://corepunch.github.io") {
                 tokenUser=token.userId;
                 loginState();
                 byId("code").focus();
-                byId("status").textContent="Введи шестизначный код из письма Appwrite.";
+                authNote.textContent="Введи шестизначный код из письма Appwrite.";
             } else {
                 await appwrite("/account/sessions/token","POST",{userId:tokenUser,secret:byId("code").value});
                 if (!sessionCookie) throw new Error("Session unavailable");
                 tokenUser="";
                 byId("code").value="";
+                authNote.textContent="";
                 loginState();
                 await loadFromServer();
+                if (sessionCookie) {
+                    byId("account").open=false;
+                    byId("account-label").focus();
+                }
             }
         } catch {
             tokenUser="";
             byId("code").value="";
             loginState();
-            byId("status").textContent="Вход не удался. Запроси новый код.";
+            authNote.textContent="Вход не удался. Запроси новый код.";
         } finally { button.disabled=false; }
     });
     byId("refresh").addEventListener("click",loadFromServer);
@@ -536,15 +766,36 @@ if (location.origin==="https://corepunch.github.io") {
         finally {
             sessionCookie="";
             cloudReports.clear();
+            cloudLoaded=false;
             hideAppleSnapshot();
             byId("logout").disabled=byId("refresh").disabled=false;
+            authNote.textContent="";
             loginState();
-            showData("Ты вышел из Appwrite. Загруженные с устройства файлы доступны до закрытия страницы.");
+            byId("account").open=false;
+            byId("account-label").focus();
+            showData(reports.size ? "Ты вышел. Импортированные файлы доступны до закрытия страницы." : "Ты вышел из Appwrite.");
         }
     });
 }
 for (const id of ["game","version","layout","cohort","currency","min","max"]) byId(id).addEventListener("input",render);
-render();
+byId("reset").addEventListener("click",() => {
+    for (const [id,value] of Object.entries({game:"",version:"",layout:"",cohort:"campaign",currency:"0",min:"0",max:"100"})) {
+        byId(id).value=value;
+    }
+    render();
+});
+
+function navigate() {
+    const fragment=location.hash || "#overview";
+    const section=fragment.startsWith("#level-") ? "#difficulty" : fragment;
+    for (const link of document.querySelectorAll(".sidebar nav a")) {
+        if (link.hash===section) link.setAttribute("aria-current","location");
+        else link.removeAttribute("aria-current");
+    }
+}
+window.addEventListener("hashchange",navigate);
+navigate();
+showData();
 </script>
 </body>
 </html>
